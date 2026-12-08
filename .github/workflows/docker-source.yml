@@ -25,6 +25,27 @@ env:
   DOCKERHUB_NAMESPACE: ${{ vars.DOCKERHUB_NAMESPACE || secrets.DOCKER_USERNAME }}
 
 jobs:
+  web-client:
+    name: Build browser client
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ format('{0}/rustdesk-web', github.repository_owner) }}
+          ref: master
+          path: rustdesk-web
+          token: ${{ secrets.SOURCE_REPOSITORIES_TOKEN || github.token }}
+      - uses: ./rustdesk-web/.github/actions/build
+        with:
+          source-directory: rustdesk-web
+          source-repository: ${{ format('{0}/rustdesk-web', github.repository_owner) }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-client-dist
+          path: rustdesk-web/dist-web/
+          if-no-files-found: error
+          retention-days: 1
+
   validate:
     name: Validate version
     runs-on: ubuntu-24.04
@@ -73,6 +94,7 @@ jobs:
     needs:
       - validate
       - web
+      - web-client
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -95,6 +117,13 @@ jobs:
         with:
           name: integrated-web-dist
           path: rustdesk-api/resources/admin
+
+      - name: Replace legacy browser client
+        run: rm -rf rustdesk-api/resources/web
+      - uses: actions/download-artifact@v4
+        with:
+          name: browser-client-dist
+          path: rustdesk-api/resources/web
 
       - name: Set up Go
         uses: actions/setup-go@v5
