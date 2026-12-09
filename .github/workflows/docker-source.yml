@@ -40,7 +40,6 @@ jobs:
         with:
           source-token: ${{ secrets.SOURCE_REPOSITORIES_TOKEN || github.token }}
           source-directory: rustdesk-web
-          source-repository: ${{ format('{0}/rustdesk-web', github.repository_owner) }}
       - uses: actions/upload-artifact@v4
         with:
           name: browser-client-dist
