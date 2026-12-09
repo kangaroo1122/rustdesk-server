@@ -19,7 +19,7 @@ Bijbehorende repositories (productiebranch `master`)
 
 ### Images bouwen
 
-- `docker-source.yml` bouwt de API voor de S6-image vanuit de `master`-branches van `rustdesk-api`, `rustdesk-api-web` en `rustdesk-web` van dezelfde GitHub-eigenaar. Geef `SOURCE_REPOSITORIES_TOKEN` leestoegang tot de inhoud van elke privérepository. De workflow bouwt ook de Classic-image.
+- `docker-source.yml` bouwt de API voor de S6-image vanuit de `master`-branches van `rustdesk-api`, `rustdesk-api-web` en `rustdesk-web` van dezelfde GitHub-eigenaar. De webbuild gebruikt ook een vastgelegde commit uit `kangaroo1122/rustdesktop`. Geef `SOURCE_REPOSITORIES_TOKEN` leestoegang tot de inhoud van elke privérepository. De workflow bouwt ook de Classic-image.
 - `docker.yml` gebruikt een opgegeven API-imageversie voor S6 en bouwt ook Classic. De S6-tag is `<server-version>-api-<api-version>`.
 
 Bij bouwen uit broncode wordt `image_tag` ongewijzigd gebruikt. Vul voor `<server-version>-api-<api-version>` de volledige tag in; de API-versie wordt niet automatisch toegevoegd.

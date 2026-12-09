@@ -34,9 +34,11 @@ jobs:
           repository: ${{ format('{0}/rustdesk-web', github.repository_owner) }}
           ref: master
           path: rustdesk-web
+          persist-credentials: false
           token: ${{ secrets.SOURCE_REPOSITORIES_TOKEN || github.token }}
       - uses: ./rustdesk-web/.github/actions/build
         with:
+          source-token: ${{ secrets.SOURCE_REPOSITORIES_TOKEN || github.token }}
           source-directory: rustdesk-web
           source-repository: ${{ format('{0}/rustdesk-web', github.repository_owner) }}
       - uses: actions/upload-artifact@v4

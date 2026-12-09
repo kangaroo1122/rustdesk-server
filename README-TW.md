@@ -18,7 +18,7 @@
 
 ### 映像建置
 
-- `docker-source.yml`：為 S6 映像建置 API 時，工作流程會從同一 GitHub 擁有者拉取 `rustdesk-api`、`rustdesk-api-web` 和 `rustdesk-web` 的 `master` 分支。`SOURCE_REPOSITORIES_TOKEN` 需要其中各私有儲存庫的 Contents 讀取權限。工作流程也會建置 Classic 映像。
+- `docker-source.yml`：為 S6 映像建置 API 時，工作流程會從同一 GitHub 擁有者拉取 `rustdesk-api`、`rustdesk-api-web` 和 `rustdesk-web` 的 `master` 分支。Web 建置還會讀取 `kangaroo1122/rustdesktop` 的固定提交。`SOURCE_REPOSITORIES_TOKEN` 需要上述私有儲存庫的 Contents 讀取權限。工作流程也會建置 Classic 映像。
 - `docker.yml`：使用指定版本的 API 映像組裝 S6，並建置 Classic；S6 標籤為 `<server-version>-api-<api-version>`。
 
 原始碼建置直接使用輸入的 `image_tag`。採用 `<server-version>-api-<api-version>` 命名時，需填寫完整標籤，工作流程不會自動附加 API 版本。

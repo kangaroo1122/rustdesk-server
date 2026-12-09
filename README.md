@@ -26,7 +26,7 @@
 
 ### 镜像构建
 
-- `docker-source.yml`：为 S6 镜像构建 API 时，工作流从同一 GitHub owner 拉取 `rustdesk-api`、`rustdesk-api-web` 和 `rustdesk-web` 的 `master` 分支。`SOURCE_REPOSITORIES_TOKEN` 需要其中各私有仓库的 Contents 读取权限。工作流也会构建 Classic 镜像。
+- `docker-source.yml`：为 S6 镜像构建 API 时，工作流从同一 GitHub owner 拉取 `rustdesk-api`、`rustdesk-api-web` 和 `rustdesk-web` 的 `master` 分支。Web 构建还会读取 `kangaroo1122/rustdesktop` 的固定提交。`SOURCE_REPOSITORIES_TOKEN` 需要上述私有仓库的 Contents 读取权限。工作流也会构建 Classic 镜像。
 - `docker.yml`：使用指定版本的 API 镜像组装 S6，同时构建 Classic 镜像；S6 标签为 `<server-version>-api-<api-version>`。
 
 源码构建直接使用填写的 `image_tag`。按 `<server-version>-api-<api-version>` 命名时，需填写完整标签，工作流不会自动拼接 API 版本。

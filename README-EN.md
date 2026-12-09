@@ -26,7 +26,7 @@ Related repositories:
 
 ### Image builds
 
-- `docker-source.yml` builds the API for the S6 image from the `master` branches of `rustdesk-api`, `rustdesk-api-web` and `rustdesk-web` under the same GitHub owner. Grant `SOURCE_REPOSITORIES_TOKEN` read access to the contents of each private repository. The workflow also builds the Classic image.
+- `docker-source.yml` builds the API for the S6 image from the `master` branches of `rustdesk-api`, `rustdesk-api-web` and `rustdesk-web` under the same GitHub owner. The web build also checks out a pinned commit from `kangaroo1122/rustdesktop`. Grant `SOURCE_REPOSITORIES_TOKEN` read access to the contents of each private repository. The workflow also builds the Classic image.
 - `docker.yml` assembles S6 using a specified API image version and also builds Classic. Its S6 tag is `<server-version>-api-<api-version>`.
 
 Source builds use `image_tag` as entered. To follow the `<server-version>-api-<api-version>` naming convention, enter the complete tag; the workflow does not append the API version.
