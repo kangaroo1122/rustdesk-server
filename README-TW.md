@@ -4,6 +4,12 @@
 
 本服務提供裝置註冊、連線會合與中繼轉發，支援 IPv6、加密 TCP、WebSocket 和 WebRTC 信令。配合 API 可進行登入驗證、裝置身分同步、准入審批與集中權限管理。
 
+配套儲存庫（線上分支 `master`）
+
+- API: [kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
+- Web Admin: [kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
+- Web Client: [kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
+
 [更新日誌](CHANGELOG.md)
 
 ## 映像與部署
@@ -12,7 +18,7 @@
 
 ### 映像建置
 
-- `docker-source.yml`：從同一 GitHub owner 下 API 與 Web 的 `master` 分支建置 S6 和 Classic 映像。私有儲存庫需設定 `SOURCE_REPOSITORIES_TOKEN`。
+- `docker-source.yml`：為 S6 映像建置 API 時，工作流程會從同一 GitHub 擁有者拉取 `rustdesk-api`、`rustdesk-api-web` 和 `rustdesk-web` 的 `master` 分支。`SOURCE_REPOSITORIES_TOKEN` 需要其中各私有儲存庫的 Contents 讀取權限。工作流程也會建置 Classic 映像。
 - `docker.yml`：使用指定版本的 API 映像組裝 S6，並建置 Classic；S6 標籤為 `<server-version>-api-<api-version>`。
 
 原始碼建置直接使用輸入的 `image_tag`。採用 `<server-version>-api-<api-version>` 命名時，需填寫完整標籤，工作流程不會自動附加 API 版本。

@@ -5,6 +5,12 @@
 
 De server verzorgt apparaatregistratie, verbindingsbemiddeling en relay, met ondersteuning voor IPv6, versleuteld TCP, WebSocket en WebRTC-signalering. De API-integratie biedt aanmeldcontrole, synchronisatie van apparaatidentiteiten, toelatingsgoedkeuring en centrale machtigingen.
 
+Bijbehorende repositories (productiebranch `master`)
+
+- API: [kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
+- Web Admin: [kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
+- Web Client: [kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
+
 [Wijzigingslogboek](CHANGELOG.md)
 
 ## Images en implementatie
@@ -13,7 +19,7 @@ De server verzorgt apparaatregistratie, verbindingsbemiddeling en relay, met ond
 
 ### Images bouwen
 
-- `docker-source.yml` bouwt S6 en Classic uit de API- en Web-branches `master` van dezelfde GitHub-eigenaar. Voor privérepositories is `SOURCE_REPOSITORIES_TOKEN` nodig.
+- `docker-source.yml` bouwt de API voor de S6-image vanuit de `master`-branches van `rustdesk-api`, `rustdesk-api-web` en `rustdesk-web` van dezelfde GitHub-eigenaar. Geef `SOURCE_REPOSITORIES_TOKEN` leestoegang tot de inhoud van elke privérepository. De workflow bouwt ook de Classic-image.
 - `docker.yml` gebruikt een opgegeven API-imageversie voor S6 en bouwt ook Classic. De S6-tag is `<server-version>-api-<api-version>`.
 
 Bij bouwen uit broncode wordt `image_tag` ongewijzigd gebruikt. Vul voor `<server-version>-api-<api-version>` de volledige tag in; de API-versie wordt niet automatisch toegevoegd.

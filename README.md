@@ -9,7 +9,9 @@
 
 - API：[kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)（线上分支 `master`）
 - Web Admin：[kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)（线上分支 `master`）
-- 官方上游：[rustdesk/rustdesk-server](https://github.com/rustdesk/rustdesk-server)
+- Web Client：[kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)（线上分支 `master`）
+
+官方上游：[rustdesk/rustdesk-server](https://github.com/rustdesk/rustdesk-server)
 
 本服务提供设备注册、连接会合和中继转发，支持 IPv6、加密 TCP、WebSocket 和 WebRTC 信令。配合 API 可进行登录校验、设备身份同步、准入审批和集中权限管理。
 
@@ -24,7 +26,7 @@
 
 ### 镜像构建
 
-- `docker-source.yml`：拉取同一 GitHub owner 下 API 和 Web 的 `master` 源码，构建 S6 和 Classic 镜像。私有仓库需配置 `SOURCE_REPOSITORIES_TOKEN`。
+- `docker-source.yml`：为 S6 镜像构建 API 时，工作流从同一 GitHub owner 拉取 `rustdesk-api`、`rustdesk-api-web` 和 `rustdesk-web` 的 `master` 分支。`SOURCE_REPOSITORIES_TOKEN` 需要其中各私有仓库的 Contents 读取权限。工作流也会构建 Classic 镜像。
 - `docker.yml`：使用指定版本的 API 镜像组装 S6，同时构建 Classic 镜像；S6 标签为 `<server-version>-api-<api-version>`。
 
 源码构建直接使用填写的 `image_tag`。按 `<server-version>-api-<api-version>` 命名时，需填写完整标签，工作流不会自动拼接 API 版本。

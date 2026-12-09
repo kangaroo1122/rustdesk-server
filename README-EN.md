@@ -12,6 +12,7 @@ Related repositories:
 
 - API: [kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api), production branch `master`
 - Web Admin: [kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web), production branch `master`
+- Web Client: [kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web), production branch `master`
 - Official upstream: [rustdesk/rustdesk-server](https://github.com/rustdesk/rustdesk-server)
 
 [Changelog](CHANGELOG.md)
@@ -25,7 +26,7 @@ Related repositories:
 
 ### Image builds
 
-- `docker-source.yml` builds S6 and Classic images from the API and Web `master` branches under the same GitHub owner. Private repositories require `SOURCE_REPOSITORIES_TOKEN`.
+- `docker-source.yml` builds the API for the S6 image from the `master` branches of `rustdesk-api`, `rustdesk-api-web` and `rustdesk-web` under the same GitHub owner. Grant `SOURCE_REPOSITORIES_TOKEN` read access to the contents of each private repository. The workflow also builds the Classic image.
 - `docker.yml` assembles S6 using a specified API image version and also builds Classic. Its S6 tag is `<server-version>-api-<api-version>`.
 
 Source builds use `image_tag` as entered. To follow the `<server-version>-api-<api-version>` naming convention, enter the complete tag; the workflow does not append the API version.

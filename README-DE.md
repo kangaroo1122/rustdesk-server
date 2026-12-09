@@ -5,6 +5,12 @@
 
 Der Server bietet Geräteregistrierung, Verbindungsvermittlung und Relay mit IPv6, verschlüsseltem TCP, WebSocket und WebRTC-Signalisierung. Die API-Anbindung ermöglicht Anmeldeprüfung, Geräteidentitätsabgleich, Zulassung und zentrale Berechtigungen.
 
+Zugehörige Repositorys (Produktionsbranch `master`)
+
+- API: [kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
+- Web Admin: [kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
+- Web Client: [kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
+
 [Änderungsprotokoll](CHANGELOG.md)
 
 ## Images und Bereitstellung
@@ -13,7 +19,7 @@ Der Server bietet Geräteregistrierung, Verbindungsvermittlung und Relay mit IPv
 
 ### Image-Builds
 
-- `docker-source.yml` erstellt S6 und Classic aus den API- und Web-Branches `master` desselben GitHub-Owners. Private Repositorys benötigen `SOURCE_REPOSITORIES_TOKEN`.
+- `docker-source.yml` baut die API für das S6-Image aus den `master`-Branches von `rustdesk-api`, `rustdesk-api-web` und `rustdesk-web` desselben GitHub-Kontos. Für jedes private Repository benötigt `SOURCE_REPOSITORIES_TOKEN` Lesezugriff auf die Inhalte. Der Workflow baut auch das Classic-Image.
 - `docker.yml` verwendet eine angegebene API-Image-Version für S6 und erstellt auch Classic. Der S6-Tag lautet `<server-version>-api-<api-version>`.
 
 Beim Quellcode-Build wird `image_tag` unverändert übernommen. Für das Schema `<server-version>-api-<api-version>` muss der vollständige Tag eingegeben werden; die API-Version wird nicht automatisch angehängt.
