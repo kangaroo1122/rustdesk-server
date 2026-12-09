@@ -1,5 +1,5 @@
 
-# About this repository
+# RustDesk Server
 
 [![build](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml/badge.svg)](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml)
 
@@ -7,9 +7,9 @@ Der Server bietet Geräteregistrierung, Verbindungsvermittlung und Relay mit IPv
 
 Zugehörige Repositorys (Produktionsbranch `master`)
 
-- API: [kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
-- Web Admin: [kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
-- Web Client: [kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
+- API: [rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
+- Web Admin: [rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
+- Web Client: [rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
 
 [Änderungsprotokoll](CHANGELOG.md)
 
@@ -71,7 +71,7 @@ Beim Quellcode-Build wird `image_tag` unverändert übernommen. Für das Schema 
 
 More See [RustDesk Api](https://github.com/kangaroo1122/rustdesk-api)
 
-> **Fork note:** Current fork releases, image names, and deployment examples are maintained in
+> Release versions, image names, and deployment examples are documented in
 > [README.md](README.md) and [README-EN.md](README-EN.md). The translated upstream reference below may lag behind.
 
 
@@ -273,7 +273,7 @@ Für dieses Container-Image können Sie diese Umgebungsvariablen verwenden, **zu
 
 ### HBBS/API-Integration
 
-Setzen Sie diese Variablen im S6-Container dieses Forks, um API-Anmeldeprüfung, Gerätefreigabe und zentrale Berechtigungen zu aktivieren:
+Setzen Sie diese Variablen im S6-Container, um API-Anmeldeprüfung, Gerätefreigabe und zentrale Berechtigungen zu aktivieren:
 
 ```yaml
 environment:

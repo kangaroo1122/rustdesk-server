@@ -1,5 +1,5 @@
 
-# About this repository
+# RustDesk Server
 
 [![build](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml/badge.svg)](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml)
 
@@ -7,9 +7,9 @@ De server verzorgt apparaatregistratie, verbindingsbemiddeling en relay, met ond
 
 Bijbehorende repositories (productiebranch `master`)
 
-- API: [kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
-- Web Admin: [kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
-- Web Client: [kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
+- API: [rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
+- Web Admin: [rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
+- Web Client: [rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
 
 [Wijzigingslogboek](CHANGELOG.md)
 
@@ -71,7 +71,7 @@ Bij bouwen uit broncode wordt `image_tag` ongewijzigd gebruikt. Vul voor `<serve
 
 More See [RustDesk Api](https://github.com/kangaroo1122/rustdesk-api)
 
-> **Fork note:** Current fork releases, image names, and deployment examples are maintained in
+> Release versions, image names, and deployment examples are documented in
 > [README.md](README.md) and [README-EN.md](README-EN.md). The translated upstream reference below may lag behind.
 
 
@@ -273,7 +273,7 @@ Voor dit container bestand (image) kunt u deze omgevingsvariabelen gebruiken, **
 
 ### HBBS/API-integratie
 
-Stel deze variabelen in op de S6-container van deze fork om API-aanmeldcontrole, apparaattoelating en centrale machtigingen in te schakelen:
+Stel deze variabelen in op de S6-container om API-aanmeldcontrole, apparaattoelating en centrale machtigingen in te schakelen:
 
 ```yaml
 environment:

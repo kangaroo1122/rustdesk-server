@@ -1,18 +1,18 @@
 
-# RustDesk Server (kangaroo1122 fork)
+# RustDesk Server
 
 [![build](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml/badge.svg?branch=forapi)](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml)
 [![test](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/test.yml/badge.svg?branch=forapi)](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/test.yml)
 
-This fork tracks stable upstream releases on the production branch `forapi`.
+The production branch is `forapi`.
 
 The server provides device registration, rendezvous, and relay services, with IPv6, encrypted TCP, WebSocket, and WebRTC signaling support. API integration adds login checks, device identity synchronization, admission approval, and centralized permissions.
 
 Related repositories:
 
-- API: [kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api), production branch `master`
-- Web Admin: [kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web), production branch `master`
-- Web Client: [kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web), production branch `master`
+- API: [rustdesk-api](https://github.com/kangaroo1122/rustdesk-api), production branch `master`
+- Web Admin: [rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web), production branch `master`
+- Web Client: [rustdesk-web](https://github.com/kangaroo1122/rustdesk-web), production branch `master`
 - Official upstream: [rustdesk/rustdesk-server](https://github.com/rustdesk/rustdesk-server)
 
 [Changelog](CHANGELOG.md)
@@ -67,7 +67,7 @@ Source builds use `image_tag` as entered. To follow the `<server-version>-api-<a
 
 ```
 
-- Releases: [kangaroo1122/rustdesk-server/releases](https://github.com/kangaroo1122/rustdesk-server/releases)
+- Releases: [rustdesk-server/releases](https://github.com/kangaroo1122/rustdesk-server/releases)
 
 
 # API Screenshot
@@ -116,7 +116,7 @@ Three executables will be generated in target/release.
 - hbbr - RustDesk relay server
 - rustdesk-utils - RustDesk CLI utilities
 
-You can find binaries built by this fork on its [Releases](https://github.com/kangaroo1122/rustdesk-server/releases) page.
+You can find server binaries on its [Releases](https://github.com/kangaroo1122/rustdesk-server/releases) page.
 
 If you want extra features, [RustDesk Server Pro](https://rustdesk.com/pricing.html) might suit you better.
 
@@ -124,7 +124,7 @@ If you want to develop your own server, the upstream [rustdesk-server-demo](http
 
 ## Docker images
 
-Images are published to this fork's GitHub Container Registry. Docker Hub is an optional mirror
+Images are published to GitHub Container Registry. Docker Hub is an optional mirror
 when repository credentials are configured. Two image variants are available.
 
 ### Classic image

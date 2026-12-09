@@ -1,4 +1,4 @@
-# 关于此分支
+# RustDesk Server
 
 [![build](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml/badge.svg)](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml)
 
@@ -6,9 +6,9 @@
 
 配套儲存庫（線上分支 `master`）
 
-- API: [kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
-- Web Admin: [kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
-- Web Client: [kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
+- API: [rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)
+- Web Admin: [rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
+- Web Client: [rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
 
 [更新日誌](CHANGELOG.md)
 
@@ -69,7 +69,7 @@
 
 更多查看 [RustDesk Api](https://github.com/kangaroo1122/rustdesk-api)
 
-> **Fork 說明：**目前 fork 的 Release、映像名稱與部署範例以 [README.md](README.md) 和
+> Release、映像名稱與部署範例請參閱 [README.md](README.md) 和
 > [README-EN.md](README-EN.md) 為準；下方保留的上游翻譯可能更新較慢。
 
 
@@ -273,7 +273,7 @@ services:
 
 ### HBBS 與 API 整合
 
-在本 fork 的 S6 容器中設定以下變數，可啟用 API 登入驗證、裝置准入和集中權限：
+在 S6 容器中設定以下變數，可啟用 API 登入驗證、裝置准入和集中權限：
 
 ```yaml
 environment:

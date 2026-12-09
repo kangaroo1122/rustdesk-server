@@ -1,15 +1,14 @@
 
-# RustDesk Server（kangaroo1122 fork）
+# RustDesk Server
 
 [![build](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml/badge.svg?branch=forapi)](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/build.yaml)
 [![test](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/test.yml/badge.svg?branch=forapi)](https://github.com/kangaroo1122/rustdesk-server/actions/workflows/test.yml)
 
-本仓库是面向自建 RustDesk 服务的增强 fork。`forapi` 为线上分支，在保留原有
-`hbbs`/`hbbr` 能力的基础上同步官方稳定版本，并与以下自有仓库配套：
+线上分支为 `forapi`，配套仓库如下。
 
-- API：[kangaroo1122/rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)（线上分支 `master`）
-- Web Admin：[kangaroo1122/rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)（线上分支 `master`）
-- Web Client：[kangaroo1122/rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)（线上分支 `master`）
+- API：[rustdesk-api](https://github.com/kangaroo1122/rustdesk-api)（线上分支 `master`）
+- Web Admin：[rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)（线上分支 `master`）
+- Web Client：[rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)（线上分支 `master`）
 
 官方上游：[rustdesk/rustdesk-server](https://github.com/rustdesk/rustdesk-server)
 
@@ -67,7 +66,7 @@
 
 ```
 
-- Releases：[kangaroo1122/rustdesk-server/releases](https://github.com/kangaroo1122/rustdesk-server/releases)
+- Releases：[rustdesk-server/releases](https://github.com/kangaroo1122/rustdesk-server/releases)
 
 
 # API功能截图
@@ -113,7 +112,7 @@ cargo build --release
 - hbbr - RustDesk 中继服务器
 - rustdesk-utils - RustDesk 命令行工具
 
-您可以在 [Releases](https://github.com/kangaroo1122/rustdesk-server/releases) 页面中找到当前 fork 构建的服务端软件。
+您可以在 [Releases](https://github.com/kangaroo1122/rustdesk-server/releases) 页面中找到服务端软件。
 
 如果您需要额外的功能支持，[RustDesk 专业版服务器](https://rustdesk.com/pricing.html) 获取更适合您。
 
