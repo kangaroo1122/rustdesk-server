@@ -10,7 +10,7 @@ use hbb_common::{
 use serde_derive::{Deserialize, Serialize};
 use std::{collections::HashMap, collections::HashSet, net::SocketAddr, sync::Arc, time::Instant};
 
-const REGISTRY_RECENT_SECONDS: u64 = 30;
+pub(crate) const REG_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 type IpBlockMap = HashMap<String, ((u32, Instant), (HashSet<String>, Instant))>;
 type IpChangesMap = HashMap<String, (Instant, HashMap<String, i32>)>;
@@ -35,9 +35,7 @@ pub(crate) struct Peer {
     pub(crate) guid: Vec<u8>,
     pub(crate) uuid: Bytes,
     pub(crate) pk: Bytes,
-    // pub(crate) user: Option<Vec<u8>>,
     pub(crate) info: PeerInfo,
-    // pub(crate) disabled: bool,
     pub(crate) reg_pk: (u32, Instant), // how often register_pk
 }
 
@@ -50,8 +48,6 @@ impl Default for Peer {
             uuid: Bytes::new(),
             pk: Bytes::new(),
             info: Default::default(),
-            // user: None,
-            // disabled: false,
             reg_pk: (0, get_expired_time()),
         }
     }
@@ -102,16 +98,34 @@ pub(crate) enum RegistryDeleteError {
 #[derive(Clone)]
 pub(crate) struct PeerMap {
     map: Arc<RwLock<HashMap<String, LockPeer>>>,
-    change_id_lock: Arc<Mutex<()>>,
-    pub(crate) db: database::Database,
+    // Renames and deletions exclude registrations. Individual peers serialize their own updates.
+    identity_lock: Arc<RwLock<()>>,
+    db: database::Database,
+}
+
+impl From<database::Peer> for Peer {
+    fn from(record: database::Peer) -> Self {
+        Self {
+            guid: record.guid,
+            uuid: record.uuid.into(),
+            pk: record.pk.into(),
+            info: serde_json::from_str(&record.info).unwrap_or_default(),
+            ..Default::default()
+        }
+    }
+}
+
+impl Peer {
+    pub(crate) fn matches_registration(&self, uuid: &[u8], pk: &[u8], ip: &str) -> bool {
+        self.uuid.is_empty() || (self.uuid == uuid && (self.info.ip == ip || self.pk == pk))
+    }
 }
 
 impl PeerMap {
-    #[cfg(test)]
     pub(crate) fn with_database(db: database::Database) -> Self {
         Self {
             map: Default::default(),
-            change_id_lock: Default::default(),
+            identity_lock: Default::default(),
             db,
         }
     }
@@ -132,12 +146,7 @@ impl PeerMap {
             db
         });
         log::info!("DB_URL={}", db);
-        let pm = Self {
-            map: Default::default(),
-            change_id_lock: Default::default(),
-            db: database::Database::new(&db).await?,
-        };
-        Ok(pm)
+        Ok(Self::with_database(database::Database::new(&db).await?))
     }
 
     #[inline]
@@ -150,36 +159,32 @@ impl PeerMap {
         pk: Bytes,
         ip: String,
     ) -> register_pk_response::Result {
-        let _guard = self.change_id_lock.lock().await;
+        let _guard = self.identity_lock.read().await;
         // Recheck after admission/network waits and serialize with rename/delete.
         let current = self.map.read().await.get(&id).cloned();
         if !current.is_some_and(|current| Arc::ptr_eq(&current, &peer)) {
             return register_pk_response::Result::UUID_MISMATCH;
         }
-        let (mut info, mut guid) = {
-            let r = peer.read().await;
-            if !r.uuid.is_empty() && (r.uuid != uuid || (r.info.ip != ip && r.pk != pk)) {
-                return register_pk_response::Result::UUID_MISMATCH;
-            }
-            (r.info.clone(), r.guid.clone())
-        };
+        let mut w = peer.write().await;
+        if !w.matches_registration(&uuid, &pk, &ip) {
+            return register_pk_response::Result::UUID_MISMATCH;
+        }
+        let mut info = w.info.clone();
         info.ip = ip;
         let info_str = serde_json::to_string(&info).unwrap_or_default();
-        if guid.is_empty() {
+        if w.guid.is_empty() {
             match self.db.insert_peer(&id, &uuid, &pk, &info_str).await {
-                Ok(value) => guid = value,
+                Ok(value) => w.guid = value,
                 Err(err) => {
                     log::error!("db.insert_peer failed: {}", err);
                     return register_pk_response::Result::SERVER_ERROR;
                 }
             }
-        } else if let Err(err) = self.db.update_pk(&guid, &pk, &info_str).await {
+        } else if let Err(err) = self.db.update_pk(&w.guid, &pk, &info_str).await {
             log::error!("db.update_pk failed: {}", err);
             return register_pk_response::Result::SERVER_ERROR;
         }
         // Publish only persisted identities; a failed write must never register an online peer.
-        let mut w = peer.write().await;
-        w.guid = guid;
         w.socket_addr = addr;
         w.uuid = uuid;
         w.pk = pk;
@@ -194,7 +199,7 @@ impl PeerMap {
         new_id: &str,
         uuid: &[u8],
     ) -> register_pk_response::Result {
-        let _guard = self.change_id_lock.lock().await;
+        let _guard = self.identity_lock.write().await;
 
         let old = match self.db.get_peer(old_id).await {
             Ok(Some(peer)) => peer,
@@ -246,59 +251,42 @@ impl PeerMap {
         }
 
         let mut map = self.map.write().await;
-        let peer = map.remove(old_id).unwrap_or_else(|| {
-            Arc::new(RwLock::new(Peer {
-                guid: old.guid,
-                uuid: old.uuid.into(),
-                pk: old.pk.into(),
-                info: serde_json::from_str::<PeerInfo>(&old.info).unwrap_or_default(),
-                ..Default::default()
-            }))
-        });
+        let peer = map
+            .remove(old_id)
+            .unwrap_or_else(|| Arc::new(RwLock::new(old.into())));
         map.insert(new_id.to_owned(), peer);
         log::info!("Peer id changed from {} to {}", old_id, new_id);
         register_pk_response::Result::OK
     }
 
-    #[inline]
-    pub(crate) async fn get(&self, id: &str) -> Option<LockPeer> {
-        let p = self.map.read().await.get(id).cloned();
-        if p.is_some() {
-            return p;
+    pub(crate) async fn get(&self, id: &str) -> ResultType<Option<LockPeer>> {
+        if let Some(peer) = self.get_in_memory(id).await {
+            return Ok(Some(peer));
         }
-        let _guard = self.change_id_lock.lock().await;
-        if let Some(peer) = self.map.read().await.get(id).cloned() {
-            return Some(peer);
-        }
-        if let Ok(Some(v)) = self.db.get_peer(id).await {
-            let peer = Peer {
-                guid: v.guid,
-                uuid: v.uuid.into(),
-                pk: v.pk.into(),
-                // user: v.user,
-                info: serde_json::from_str::<PeerInfo>(&v.info).unwrap_or_default(),
-                // disabled: v.status == Some(0),
-                ..Default::default()
-            };
-            let peer = Arc::new(RwLock::new(peer));
-            self.map.write().await.insert(id.to_owned(), peer.clone());
-            return Some(peer);
-        }
-        None
+        let _guard = self.identity_lock.read().await;
+        let Some(record) = self.db.get_peer(id).await? else {
+            return Ok(None);
+        };
+        let mut map = self.map.write().await;
+        Ok(Some(
+            map.entry(id.to_owned())
+                .or_insert_with(|| Arc::new(RwLock::new(record.into())))
+                .clone(),
+        ))
     }
 
-    #[inline]
-    pub(crate) async fn get_or(&self, id: &str) -> LockPeer {
-        if let Some(p) = self.get(id).await {
-            return p;
+    pub(crate) async fn get_or(&self, id: &str) -> ResultType<LockPeer> {
+        if let Some(peer) = self.get(id).await? {
+            return Ok(peer);
         }
-        let mut w = self.map.write().await;
-        if let Some(p) = w.get(id) {
-            return p.clone();
-        }
-        let tmp = LockPeer::default();
-        w.insert(id.to_owned(), tmp.clone());
-        tmp
+        let _guard = self.identity_lock.read().await;
+        Ok(self
+            .map
+            .write()
+            .await
+            .entry(id.to_owned())
+            .or_default()
+            .clone())
     }
 
     #[inline]
@@ -311,7 +299,7 @@ impl PeerMap {
         id: &str,
         socket_addr: SocketAddr,
     ) -> (bool, Option<String>) {
-        let _guard = self.change_id_lock.lock().await;
+        let _guard = self.identity_lock.read().await;
         let Some(old) = self.map.read().await.get(id).cloned() else {
             return (true, None);
         };
@@ -382,7 +370,7 @@ impl PeerMap {
         let peers: Vec<LockPeer> = self.map.read().await.values().cloned().collect();
         let mut registered_recently = 0;
         for peer in &peers {
-            if peer.read().await.last_reg_time.elapsed().as_secs() < REGISTRY_RECENT_SECONDS {
+            if peer.read().await.last_reg_time.elapsed() < REG_TIMEOUT {
                 registered_recently += 1;
             }
         }
@@ -400,7 +388,7 @@ impl PeerMap {
         public_key_fingerprint: &str,
         force: bool,
     ) -> Result<(), RegistryDeleteError> {
-        let _guard = self.change_id_lock.lock().await;
+        let _guard = self.identity_lock.write().await;
         let record = self
             .db
             .get_registry_peer(id)
@@ -415,7 +403,7 @@ impl PeerMap {
         }
         if !force {
             if let Some(peer) = self.map.read().await.get(id).cloned() {
-                if peer.read().await.last_reg_time.elapsed().as_secs() < REGISTRY_RECENT_SECONDS {
+                if peer.read().await.last_reg_time.elapsed() < REG_TIMEOUT {
                     return Err(RegistryDeleteError::RecentlyActive);
                 }
             }
@@ -445,13 +433,13 @@ impl PeerMap {
         let (in_memory, registered_recently, last_register_seconds, memory_socket_addr) =
             if let Some(peer) = memory {
                 let peer = peer.read().await;
-                let seconds = peer.last_reg_time.elapsed().as_secs();
+                let elapsed = peer.last_reg_time.elapsed();
                 let socket_addr =
                     (peer.socket_addr.port() != 0).then(|| peer.socket_addr.to_string());
                 (
                     true,
-                    seconds < REGISTRY_RECENT_SECONDS,
-                    Some(seconds),
+                    elapsed < REG_TIMEOUT,
+                    Some(elapsed.as_secs()),
                     socket_addr,
                 )
             } else {
@@ -506,7 +494,9 @@ mod tests {
             .await
             .unwrap();
         let mut pm = PeerMap::with_database(db);
-        let peer = pm.get_or("race123").await;
+        let (first, second) = tokio::join!(pm.get_or("race123"), pm.get_or("race123"));
+        let peer = first.unwrap();
+        assert!(Arc::ptr_eq(&peer, &second.unwrap()));
         let mut other = pm.clone();
         let addr = "127.0.0.1:21116".parse().unwrap();
         let (a, b) = tokio::join!(
@@ -540,7 +530,20 @@ mod tests {
         let persisted = pm.db.get_peer("race123").await.unwrap().unwrap();
         assert_eq!(peer.read().await.uuid.as_ref(), persisted.uuid.as_slice());
         assert_eq!(peer.read().await.pk.as_ref(), persisted.pk.as_slice());
-        let pending = pm.get_or("conflict123").await;
+        // A stalled registration must not block a different device's heartbeat.
+        let pending = pm.get_or("conflict123").await.unwrap();
+        {
+            let held = pending.write().await;
+            let update = pm.update_registration_addr("conflict123", addr);
+            tokio::pin!(update);
+            tokio::select! {
+                biased;
+                _ = &mut update => panic!("registration should wait for the device lock"),
+                result = tokio::time::timeout(std::time::Duration::from_secs(1),pm.update_registration_addr("race123",addr)) => assert!(!result.unwrap().0),
+            }
+            drop(held);
+            assert!(update.await.0);
+        }
         pm.db
             .insert_peer("conflict123", b"owner", b"owner-key", "{}")
             .await
@@ -568,7 +571,7 @@ mod tests {
                 .await
                 .unwrap(),
         );
-        let peer = reopened.get("race123").await.unwrap();
+        let peer = reopened.get("race123").await.unwrap().unwrap();
         assert_eq!(peer.read().await.uuid.as_ref(), persisted.uuid.as_slice());
         assert!(!reopened.update_registration_addr("race123", addr).await.0);
         assert_eq!(peer.read().await.socket_addr, addr);
@@ -589,18 +592,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn change_id_checks_identity_and_preserves_peer() {
-        run_change_id_checks_identity_and_preserves_peer();
-    }
-
-    #[test]
-    fn registry_lists_and_deletes_without_loading_peers() {
-        run_registry_lists_and_deletes_without_loading_peers();
-    }
-
-    #[tokio::main(flavor = "current_thread")]
-    async fn run_change_id_checks_identity_and_preserves_peer() {
+    #[tokio::test]
+    async fn change_id_checks_identity_and_preserves_peer() {
         let path =
             std::env::temp_dir().join(format!("rustdesk-server-{}.sqlite3", uuid::Uuid::new_v4()));
         let path_str = path.to_string_lossy().to_string();
@@ -611,11 +604,7 @@ mod tests {
         db.insert_peer("taken-id", b"other-uuid", b"other-key", "{}")
             .await
             .unwrap();
-        let pm = PeerMap {
-            map: Default::default(),
-            change_id_lock: Default::default(),
-            db,
-        };
+        let pm = PeerMap::with_database(db);
 
         assert_eq!(
             pm.change_id("123456789", "macbook-pro", b"wrong-uuid")
@@ -627,7 +616,7 @@ mod tests {
             register_pk_response::Result::ID_EXISTS
         );
 
-        let old_peer = pm.get("123456789").await.unwrap();
+        let old_peer = pm.get("123456789").await.unwrap().unwrap();
         old_peer.write().await.socket_addr = "127.0.0.1:21116".parse().unwrap();
         assert_eq!(
             pm.change_id("123456789", "macbook-pro", uuid).await,
@@ -665,8 +654,8 @@ mod tests {
         }
     }
 
-    #[tokio::main(flavor = "current_thread")]
-    async fn run_registry_lists_and_deletes_without_loading_peers() {
+    #[tokio::test]
+    async fn registry_lists_and_deletes_without_loading_peers() {
         let path = std::env::temp_dir().join(format!(
             "rustdesk-server-registry-{}.sqlite3",
             uuid::Uuid::new_v4()
@@ -681,11 +670,7 @@ mod tests {
         db.insert_peer("other-device", b"other-uuid", b"other-key", "{}")
             .await
             .unwrap();
-        let pm = PeerMap {
-            map: Default::default(),
-            change_id_lock: Default::default(),
-            db,
-        };
+        let pm = PeerMap::with_database(db);
 
         let list = pm.list_registry_peers(1, 50, "%").await.unwrap();
         assert_eq!(list.total, 1);
@@ -711,7 +696,7 @@ mod tests {
             .await
             .unwrap();
         assert!(pm.registry_peer_detail("mac%book").await.unwrap().is_none());
-        assert!(pm.get("mac%book").await.is_none());
+        assert!(pm.get("mac%book").await.unwrap().is_none());
 
         drop(pm);
         for suffix in ["", "-wal", "-shm"] {

@@ -7,7 +7,6 @@ use hbb_common::{
     log,
     protobuf::Message as _,
     rendezvous_proto::*,
-    sleep,
     tcp::{listen_any, FramedStream},
     timeout,
     tokio::{
@@ -15,14 +14,13 @@ use hbb_common::{
         io::{AsyncReadExt, AsyncWriteExt},
         net::{TcpListener, TcpStream},
         sync::{Mutex, RwLock},
-        time::{interval, Duration},
+        time::{interval, Duration, Instant},
     },
     ResultType,
 };
 use sodiumoxide::crypto::sign;
 use std::{
     collections::{HashMap, HashSet},
-    io::prelude::*,
     io::Error,
     net::SocketAddr,
     sync::atomic::{AtomicUsize, Ordering},
@@ -31,7 +29,7 @@ use std::{
 type Usage = (usize, usize, usize, usize);
 
 lazy_static::lazy_static! {
-    static ref PEERS: Mutex<HashMap<String, Box<dyn StreamTrait>>> = Default::default();
+    static ref PEERS: Mutex<HashMap<String, PendingPeer>> = Default::default();
     static ref USAGE: RwLock<HashMap<String, Usage>> = Default::default();
     static ref BLACKLIST: RwLock<HashSet<String>> = Default::default();
     static ref BLOCKLIST: RwLock<HashSet<String>> = Default::default();
@@ -48,36 +46,22 @@ const BLOCKLIST_FILE: &str = "blocklist.txt";
 #[tokio::main(flavor = "multi_thread")]
 pub async fn start(port: &str, key: &str) -> ResultType<()> {
     let key = get_server_sk(key);
-    if let Ok(mut file) = std::fs::File::open(BLACKLIST_FILE) {
-        let mut contents = String::new();
-        if file.read_to_string(&mut contents).is_ok() {
-            for x in contents.split('\n') {
-                if let Some(ip) = x.trim().split(' ').next() {
-                    BLACKLIST.write().await.insert(ip.to_owned());
-                }
+    for (path, list) in [(BLACKLIST_FILE, &*BLACKLIST), (BLOCKLIST_FILE, &*BLOCKLIST)] {
+        match std::fs::read_to_string(path) {
+            Ok(contents) => {
+                let mut entries = list.write().await;
+                entries.extend(
+                    contents
+                        .lines()
+                        .filter_map(|line| line.split_whitespace().next())
+                        .map(str::to_owned),
+                );
+                log::info!("{path}: {} entries", entries.len());
             }
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => log::warn!("Failed to read {path}: {err}"),
         }
     }
-    log::info!(
-        "#blacklist({}): {}",
-        BLACKLIST_FILE,
-        BLACKLIST.read().await.len()
-    );
-    if let Ok(mut file) = std::fs::File::open(BLOCKLIST_FILE) {
-        let mut contents = String::new();
-        if file.read_to_string(&mut contents).is_ok() {
-            for x in contents.split('\n') {
-                if let Some(ip) = x.trim().split(' ').next() {
-                    BLOCKLIST.write().await.insert(ip.to_owned());
-                }
-            }
-        }
-    }
-    log::info!(
-        "#blocklist({}): {}",
-        BLOCKLIST_FILE,
-        BLOCKLIST.read().await.len()
-    );
     let port: u16 = port.parse()?;
     log::info!("Listening on tcp :{}", port);
     let port2 = port + 2;
@@ -149,11 +133,47 @@ fn check_params() {
     )
 }
 
+async fn add_ips(list: &RwLock<HashSet<String>>, ips: Option<&str>) {
+    if let Some(ips) = ips {
+        list.write().await.extend(
+            ips.split('|')
+                .filter(|ip| !ip.is_empty())
+                .map(str::to_owned),
+        );
+    }
+}
+
+async fn remove_ips(list: &RwLock<HashSet<String>>, ips: Option<&str>) {
+    if let Some(ips) = ips {
+        let mut entries = list.write().await;
+        if ips == "all" {
+            entries.clear();
+        } else {
+            for ip in ips.split('|') {
+                entries.remove(ip);
+            }
+        }
+    }
+}
+
+async fn show_ips(list: &RwLock<HashSet<String>>, ip: Option<&str>) -> String {
+    use std::fmt::Write;
+    let entries = list.read().await;
+    if let Some(ip) = ip {
+        return format!("{}\n", entries.contains(ip));
+    }
+    let mut result = String::new();
+    for ip in entries.iter() {
+        let _ = writeln!(result, "{ip}");
+    }
+    result
+}
+
 async fn check_cmd(cmd: &str, limiter: Limiter) -> String {
     use std::fmt::Write;
 
-    let mut res = "".to_owned();
-    let mut fds = cmd.trim().split(' ');
+    let mut res = String::new();
+    let mut fds = cmd.split_whitespace();
     match fds.next() {
         Some("h") => {
             res = format!(
@@ -172,60 +192,12 @@ async fn check_cmd(cmd: &str, limiter: Limiter) -> String {
                 "usage(u)"
             )
         }
-        Some("blacklist-add" | "ba") => {
-            if let Some(ip) = fds.next() {
-                for ip in ip.split('|') {
-                    BLACKLIST.write().await.insert(ip.to_owned());
-                }
-            }
-        }
-        Some("blacklist-remove" | "br") => {
-            if let Some(ip) = fds.next() {
-                if ip == "all" {
-                    BLACKLIST.write().await.clear();
-                } else {
-                    for ip in ip.split('|') {
-                        BLACKLIST.write().await.remove(ip);
-                    }
-                }
-            }
-        }
-        Some("blacklist" | "b") => {
-            if let Some(ip) = fds.next() {
-                res = format!("{}\n", BLACKLIST.read().await.get(ip).is_some());
-            } else {
-                for ip in BLACKLIST.read().await.clone().into_iter() {
-                    let _ = writeln!(res, "{ip}");
-                }
-            }
-        }
-        Some("blocklist-add" | "Ba") => {
-            if let Some(ip) = fds.next() {
-                for ip in ip.split('|') {
-                    BLOCKLIST.write().await.insert(ip.to_owned());
-                }
-            }
-        }
-        Some("blocklist-remove" | "Br") => {
-            if let Some(ip) = fds.next() {
-                if ip == "all" {
-                    BLOCKLIST.write().await.clear();
-                } else {
-                    for ip in ip.split('|') {
-                        BLOCKLIST.write().await.remove(ip);
-                    }
-                }
-            }
-        }
-        Some("blocklist" | "B") => {
-            if let Some(ip) = fds.next() {
-                res = format!("{}\n", BLOCKLIST.read().await.get(ip).is_some());
-            } else {
-                for ip in BLOCKLIST.read().await.clone().into_iter() {
-                    let _ = writeln!(res, "{ip}");
-                }
-            }
-        }
+        Some("blacklist-add" | "ba") => add_ips(&BLACKLIST, fds.next()).await,
+        Some("blocklist-add" | "Ba") => add_ips(&BLOCKLIST, fds.next()).await,
+        Some("blacklist-remove" | "br") => remove_ips(&BLACKLIST, fds.next()).await,
+        Some("blocklist-remove" | "Br") => remove_ips(&BLOCKLIST, fds.next()).await,
+        Some("blacklist" | "b") => res = show_ips(&BLACKLIST, fds.next()).await,
+        Some("blocklist" | "B") => res = show_ips(&BLOCKLIST, fds.next()).await,
         Some("downgrade-threshold" | "dt") => {
             if let Some(v) = fds.next() {
                 if let Ok(v) = v.parse::<f64>() {
@@ -379,7 +351,7 @@ async fn handle_connection(
         return;
     }
     let ip = ip.to_string();
-    if BLOCKLIST.read().await.get(&ip).is_some() {
+    if BLOCKLIST.read().await.contains(&ip) {
         log::info!("{} blocked", ip);
         return;
     }
@@ -399,22 +371,13 @@ async fn make_pair(
 ) -> ResultType<()> {
     if ws {
         use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
+        #[allow(clippy::result_large_err)] // tungstenite callback fixes this error type.
         let callback = |req: &Request, response: Response| {
-            let headers = req.headers();
-            let real_ip = headers
-                .get("X-Real-IP")
-                .or_else(|| headers.get("X-Forwarded-For"))
-                .and_then(|header_value| header_value.to_str().ok());
-            if let Some(ip) = real_ip {
-                if ip.contains('.') {
-                    addr = format!("{ip}:0").parse().unwrap_or(addr);
-                } else {
-                    addr = format!("[{ip}]:0").parse().unwrap_or(addr);
-                }
-            }
+            addr = crate::common::websocket_addr(addr, req.headers());
             Ok(response)
         };
-        let ws_stream = tokio_tungstenite::accept_hdr_async(stream, callback).await?;
+        let ws_stream =
+            timeout(5000, tokio_tungstenite::accept_hdr_async(stream, callback)).await??;
         make_pair_(ws_stream, addr, key, limiter).await;
     } else {
         make_pair_(FramedStream::from(stream, addr), addr, key, limiter).await;
@@ -422,49 +385,77 @@ async fn make_pair(
     Ok(())
 }
 
-async fn make_pair_(stream: impl StreamTrait, addr: SocketAddr, key: &str, limiter: Limiter) {
-    let mut stream = stream;
-    if let Ok(Some(Ok(bytes))) = timeout(30_000, stream.recv()).await {
-        if let Ok(msg_in) = RendezvousMessage::parse_from_bytes(&bytes) {
-            if let Some(rendezvous_message::Union::RequestRelay(rf)) = msg_in.union {
-                if !key.is_empty() && rf.licence_key != key {
-                    log::warn!("Relay authentication failed from {} - invalid key", addr);
-                    return;
-                }
-                if !rf.uuid.is_empty() {
-                    let mut peer = PEERS.lock().await.remove(&rf.uuid);
-                    if let Some(peer) = peer.as_mut() {
-                        log::info!("Relayrequest {} from {} got paired", rf.uuid, addr);
-                        let id = format!("{}:{}", addr.ip(), addr.port());
-                        USAGE.write().await.insert(id.clone(), Default::default());
-                        if !stream.is_ws() && !peer.is_ws() {
-                            peer.set_raw();
-                            stream.set_raw();
-                            log::info!("Both are raw");
-                        }
-                        if let Err(err) = relay(addr, &mut stream, peer, limiter, id.clone()).await
-                        {
-                            log::info!("Relay of {} closed: {}", addr, err);
-                        } else {
-                            log::info!("Relay of {} closed", addr);
-                        }
-                        USAGE.write().await.remove(&id);
-                    } else {
-                        log::info!("New relay request {} from {}", rf.uuid, addr);
-                        PEERS.lock().await.insert(rf.uuid.clone(), Box::new(stream));
-                        sleep(30.).await;
-                        PEERS.lock().await.remove(&rf.uuid);
-                    }
-                }
-            }
-        }
+const PAIR_TIMEOUT: Duration = Duration::from_secs(30);
+
+struct PendingPeer {
+    stream: Box<dyn StreamTrait>,
+    deadline: Instant,
+}
+
+async fn make_pair_(mut stream: impl StreamTrait, addr: SocketAddr, key: &str, limiter: Limiter) {
+    let Ok(Some(Ok(bytes))) = timeout(30_000, stream.recv()).await else {
+        return;
+    };
+    let Ok(msg) = RendezvousMessage::parse_from_bytes(&bytes) else {
+        return;
+    };
+    let Some(rendezvous_message::Union::RequestRelay(request)) = msg.union else {
+        return;
+    };
+    if !key.is_empty() && request.licence_key != key {
+        log::warn!("Relay authentication failed from {addr} - invalid key");
+        return;
     }
+    let uuid = request.uuid;
+    if uuid.is_empty() {
+        return;
+    }
+
+    // Match or enqueue under one lock. A previous timer must not evict a reused UUID.
+    let mut peers = PEERS.lock().await;
+    let Some(mut peer) = peers
+        .remove(&uuid)
+        .filter(|entry| entry.deadline > Instant::now())
+    else {
+        let deadline = Instant::now() + PAIR_TIMEOUT;
+        peers.insert(
+            uuid.clone(),
+            PendingPeer {
+                stream: Box::new(stream),
+                deadline,
+            },
+        );
+        drop(peers);
+        tokio::time::sleep_until(deadline).await;
+        let mut peers = PEERS.lock().await;
+        if peers
+            .get(&uuid)
+            .is_some_and(|waiting| waiting.deadline <= Instant::now())
+        {
+            peers.remove(&uuid);
+        }
+        return;
+    };
+    drop(peers);
+    log::info!("Relay request {uuid} from {addr} paired");
+    let id = format!("{}:{}", addr.ip(), addr.port());
+    USAGE.write().await.insert(id.clone(), Default::default());
+    if !stream.is_ws() && !peer.stream.is_ws() {
+        peer.stream.set_raw();
+        stream.set_raw();
+    }
+    if let Err(err) = relay(addr, &mut stream, peer.stream.as_mut(), limiter, id.clone()).await {
+        log::info!("Relay of {addr} closed: {err}");
+    } else {
+        log::info!("Relay of {addr} closed");
+    }
+    USAGE.write().await.remove(&id);
 }
 
 async fn relay(
     addr: SocketAddr,
     stream: &mut impl StreamTrait,
-    peer: &mut Box<dyn StreamTrait>,
+    peer: &mut dyn StreamTrait,
     total_limiter: Limiter,
     id: String,
 ) -> ResultType<()> {
@@ -532,11 +523,11 @@ async fn relay(
 
         let n = tm.elapsed().as_millis() as usize;
         if n >= 1_000 {
-            if BLOCKLIST.read().await.get(&ip).is_some() {
+            if BLOCKLIST.read().await.contains(&ip) {
                 log::info!("{} blocked", ip);
                 break;
             }
-            blacked = BLACKLIST.read().await.get(&ip).is_some();
+            blacked = BLACKLIST.read().await.contains(&ip);
             tm = std::time::Instant::now();
             let speed = total_s / n;
             if speed > highest_s {
@@ -616,27 +607,17 @@ impl StreamTrait for FramedStream {
 #[async_trait]
 impl StreamTrait for tokio_tungstenite::WebSocketStream<TcpStream> {
     async fn recv(&mut self) -> Option<Result<BytesMut, Error>> {
-        if let Some(msg) = self.next().await {
-            match msg {
-                Ok(msg) => {
-                    match msg {
-                        tungstenite::Message::Binary(bytes) => {
-                            Some(Ok(bytes[..].into())) // to-do: poor performance
-                        }
-                        _ => Some(Ok(BytesMut::new())),
-                    }
-                }
-                Err(err) => Some(Err(Error::other(err.to_string()))),
-            }
-        } else {
-            None
+        match self.next().await? {
+            Ok(tungstenite::Message::Binary(bytes)) => Some(Ok(bytes.as_slice().into())),
+            Ok(_) => Some(Ok(BytesMut::new())),
+            Err(err) => Some(Err(Error::other(err.to_string()))),
         }
     }
 
     async fn send_raw(&mut self, bytes: Bytes) -> ResultType<()> {
         Ok(self
             .send(tungstenite::Message::Binary(bytes.to_vec()))
-            .await?) // to-do: poor performance
+            .await?)
     }
 
     fn is_ws(&self) -> bool {
@@ -644,4 +625,52 @@ impl StreamTrait for tokio_tungstenite::WebSocketStream<TcpStream> {
     }
 
     fn set_raw(&mut self) {}
+}
+
+#[tokio::test]
+async fn list_commands_keep_block_and_throttle_separate() {
+    let limiter = Limiter::new(1024.);
+    for (cmd, expected) in [
+        ("ba 192.0.2.1|192.0.2.2", ""),
+        ("B 192.0.2.1", "false\n"),
+        ("blacklist 192.0.2.1", "true\n"),
+        ("br 192.0.2.2", ""),
+        ("b", "192.0.2.1\n"),
+        ("blacklist-remove all", ""),
+        ("b", ""),
+    ] {
+        assert_eq!(check_cmd(cmd, limiter.clone()).await, expected);
+    }
+}
+
+#[tokio::test]
+async fn simultaneous_relay_requests_pair_and_forward_data() {
+    let addr = "192.0.2.10:21117".parse().unwrap();
+    let uuid = uuid::Uuid::new_v4().to_string();
+    let mut request = RendezvousMessage::new();
+    request.set_request_relay(RequestRelay {
+        uuid: uuid.clone(),
+        ..Default::default()
+    });
+    let connect = || {
+        let (client, server) = tokio::io::duplex(2048);
+        let task = tokio::spawn(make_pair_(
+            FramedStream::from(server, addr),
+            addr,
+            "",
+            Limiter::new(1_000_000.),
+        ));
+        (FramedStream::from(client, addr), task)
+    };
+    let (mut left, first) = connect();
+    let (mut right, second) = connect();
+    tokio::try_join!(left.send(&request), right.send(&request)).unwrap();
+    left.set_raw();
+    right.set_raw();
+    left.send_bytes(Bytes::from_static(b"hello")).await.unwrap();
+    let data = timeout(2000, right.next()).await.unwrap().unwrap().unwrap();
+    assert_eq!(data.as_ref(), b"hello");
+    assert!(!PEERS.lock().await.contains_key(&uuid));
+    first.abort();
+    second.abort();
 }

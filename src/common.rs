@@ -221,3 +221,35 @@ async fn check_software_update_() -> hbb_common::ResultType<()> {
     }
     Ok(())
 }
+
+pub(crate) fn websocket_addr(
+    mut addr: SocketAddr,
+    headers: &tokio_tungstenite::tungstenite::http::HeaderMap,
+) -> SocketAddr {
+    if hbb_common::try_into_v4(addr).ip().is_loopback() {
+        if let Some(ip) = headers
+            .get("X-Real-IP")
+            .or_else(|| headers.get("X-Forwarded-For"))
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.parse().ok())
+        {
+            addr.set_ip(ip);
+        }
+    }
+    addr
+}
+
+#[test]
+fn websocket_forwarding_requires_local_proxy() {
+    let mut headers = tokio_tungstenite::tungstenite::http::HeaderMap::new();
+    let local = "127.0.0.1:50123".parse().unwrap();
+    let remote = "192.0.2.1:50123".parse().unwrap();
+    headers.insert("X-Forwarded-For", "192.0.2.1".parse().unwrap());
+    assert_eq!(websocket_addr(local, &headers), remote);
+    headers.insert("X-Real-IP", "2001:db8::1".parse().unwrap());
+    assert_eq!(
+        websocket_addr(local, &headers),
+        "[2001:db8::1]:50123".parse().unwrap()
+    );
+    assert_eq!(websocket_addr(remote, &headers), remote);
+}

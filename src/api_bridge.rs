@@ -3,25 +3,47 @@ use crate::protocol::rendezvous::{
     ControlPermissions, ControlledContext, HeaderEntry, HttpProxyRequest, HttpProxyResponse,
 };
 use hbb_common::{bail, ResultType};
+use once_cell::sync::{Lazy, OnceCell};
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
+static SECRET: Lazy<String> = Lazy::new(|| {
+    std::env::var("RUSTDESK_API_CLIENT_COMPATIBILITY_INTERNAL_SECRET").unwrap_or_default()
+});
+
 pub fn configured() -> bool {
-    !std::env::var("RUSTDESK_API_CLIENT_COMPATIBILITY_INTERNAL_SECRET")
-        .unwrap_or_default()
-        .is_empty()
+    !SECRET.is_empty()
 }
-fn client() -> ResultType<reqwest::Client> {
-    Ok(reqwest::Client::builder()
-        .timeout(Duration::from_secs(5))
-        .redirect(reqwest::redirect::Policy::none())
-        .no_proxy()
-        .build()?)
+
+pub fn validate_config() -> ResultType<()> {
+    if configured() {
+        if SECRET.len() < 32 {
+            bail!("API integration secret must have at least 32 bytes");
+        }
+        base_url()?;
+        client()?;
+    }
+    Ok(())
 }
-fn base_url() -> ResultType<reqwest::Url> {
-    let configured = std::env::var("RUSTDESK_API_INTERNAL_URL").unwrap_or_default();
-    parse_base_url(&configured)
+
+fn client() -> ResultType<&'static reqwest::Client> {
+    static CLIENT: OnceCell<reqwest::Client> = OnceCell::new();
+    CLIENT.get_or_try_init(|| {
+        Ok(reqwest::Client::builder()
+            .timeout(Duration::from_secs(5))
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy()
+            .build()?)
+    })
 }
+
+fn base_url() -> ResultType<&'static reqwest::Url> {
+    static URL: OnceCell<reqwest::Url> = OnceCell::new();
+    URL.get_or_try_init(|| {
+        parse_base_url(&std::env::var("RUSTDESK_API_INTERNAL_URL").unwrap_or_default())
+    })
+}
+
 fn parse_base_url(configured: &str) -> ResultType<reqwest::Url> {
     let origin = if configured.is_empty() {
         "http://127.0.0.1:21114"
@@ -41,15 +63,11 @@ fn parse_base_url(configured: &str) -> ResultType<reqwest::Url> {
     }
     Ok(url)
 }
+
 async fn internal<T: Serialize>(path: &str, body: &T) -> ResultType<reqwest::Response> {
-    let secret =
-        std::env::var("RUSTDESK_API_CLIENT_COMPATIBILITY_INTERNAL_SECRET").unwrap_or_default();
-    if secret.len() < 32 {
-        bail!("API integration secret must have at least 32 bytes");
-    }
     let res = client()?
         .post(base_url()?.join(path)?)
-        .bearer_auth(secret)
+        .bearer_auth(SECRET.as_str())
         .json(body)
         .send()
         .await?;
@@ -58,6 +76,7 @@ async fn internal<T: Serialize>(path: &str, body: &T) -> ResultType<reqwest::Res
     }
     Ok(res)
 }
+
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub struct Policy {
@@ -65,6 +84,7 @@ pub struct Policy {
     pub permissions: u64,
     pub conn_audit_ref: String,
 }
+
 impl Policy {
     pub fn permissions(&self) -> Option<ControlPermissions> {
         (self.permissions != 0).then(|| ControlPermissions {
@@ -79,6 +99,7 @@ impl Policy {
         })
     }
 }
+
 pub async fn authorize(
     id: &str,
     token: &str,
@@ -87,7 +108,20 @@ pub async fn authorize(
     uuid: &[u8],
     pk: &[u8],
 ) -> ResultType<Policy> {
-    let policy:Policy=internal("/api/internal/client/authorize",&serde_json::json!({"id":id,"token":token,"switch_code":switch_code,"must_login":must_login,"uuid":base64::encode(uuid),"pk":base64::encode(pk)})).await?.json().await?;
+    let policy: Policy = internal(
+        "/api/internal/client/authorize",
+        &serde_json::json!({
+            "id": id,
+            "token": token,
+            "switch_code": switch_code,
+            "must_login": must_login,
+            "uuid": base64::encode(uuid),
+            "pk": base64::encode(pk),
+        }),
+    )
+    .await?
+    .json()
+    .await?;
     if !policy.allowed
         || policy.permissions >> 26 != 0
         || (0..13).any(|i| (policy.permissions >> (i * 2)) & 3 == 3)
@@ -97,10 +131,16 @@ pub async fn authorize(
     }
     Ok(policy)
 }
+
 pub async fn admitted(id: &str, uuid: &[u8], pk: &[u8], source_ip: &str) -> ResultType<bool> {
     let response: Policy = internal(
         "/api/internal/client/admission",
-        &serde_json::json!({"id":id,"uuid":base64::encode(uuid),"pk":base64::encode(pk),"source_ip":source_ip}),
+        &serde_json::json!({
+            "id": id,
+            "uuid": base64::encode(uuid),
+            "pk": base64::encode(pk),
+            "source_ip": source_ip,
+        }),
     )
     .await?
     .json()
@@ -134,6 +174,7 @@ fn proxy_path(path: &str) -> bool {
             || endpoint.starts_with("/api/oidc/")
             || endpoint == "/api/device-group/accessible")
 }
+
 pub async fn proxy(
     request: HttpProxyRequest,
     ip: std::net::IpAddr,

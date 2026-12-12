@@ -1,4 +1,4 @@
-//! Server-side KX v0/v1, wire-compatible with the 1.5.0 client.
+//! Server-side key exchange for protocol versions 0 and 1.
 use crate::protocol::rendezvous::{KeyExchange, KxParams};
 use hbb_common::{
     anyhow::anyhow,

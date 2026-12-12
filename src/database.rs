@@ -5,8 +5,6 @@ use sqlx::{
     SqliteConnection,
 };
 use std::{ops::DerefMut, str::FromStr};
-//use sqlx::postgres::PgPoolOptions;
-//use sqlx::mysql::MySqlPoolOptions;
 
 type Pool = deadpool::managed::Pool<DbPool>;
 
@@ -19,7 +17,7 @@ impl deadpool::managed::Manager for DbPool {
     type Type = SqliteConnection;
     type Error = SqlxError;
     async fn create(&self) -> Result<SqliteConnection, SqlxError> {
-        let mut opt = SqliteConnectOptions::from_str(&self.url).unwrap();
+        let mut opt = SqliteConnectOptions::from_str(&self.url)?.create_if_missing(true);
         opt.log_statements(log::LevelFilter::Debug);
         SqliteConnection::connect_with(&opt).await
     }
@@ -36,19 +34,15 @@ pub struct Database {
     pool: Pool,
 }
 
-#[derive(Default)]
-#[allow(dead_code)]
+#[derive(sqlx::FromRow)]
 pub struct Peer {
     pub guid: Vec<u8>,
-    pub id: String,
     pub uuid: Vec<u8>,
     pub pk: Vec<u8>,
-    pub user: Option<Vec<u8>>,
     pub info: String,
-    pub status: Option<i64>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, sqlx::FromRow)]
 pub(crate) struct RegistryPeer {
     pub guid: Vec<u8>,
     pub id: String,
@@ -62,12 +56,10 @@ pub(crate) struct RegistryPeer {
 
 impl Database {
     pub async fn new(url: &str) -> ResultType<Database> {
-        if !std::path::Path::new(url).exists() {
-            std::fs::File::create(url).ok();
-        }
         let n: usize = std::env::var("MAX_DATABASE_CONNECTIONS")
-            .unwrap_or_else(|_| "1".to_owned())
-            .parse()
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .filter(|n| *n > 0)
             .unwrap_or(1);
         log::debug!("MAX_DATABASE_CONNECTIONS={}", n);
         let pool = Pool::new(
@@ -76,14 +68,13 @@ impl Database {
             },
             n,
         );
-        let _ = pool.get().await?; // test
         let db = Database { pool };
         db.create_tables().await?;
         Ok(db)
     }
 
     async fn create_tables(&self) -> ResultType<()> {
-        sqlx::query!(
+        sqlx::query(
             "
             create table if not exists peer (
                 guid blob primary key not null,
@@ -100,7 +91,7 @@ impl Database {
             create index if not exists index_peer_user on peer (user);
             create index if not exists index_peer_created_at on peer (created_at);
             create index if not exists index_peer_status on peer (status);
-        "
+        ",
         )
         .execute(self.pool.get().await?.deref_mut())
         .await?;
@@ -108,13 +99,12 @@ impl Database {
     }
 
     pub async fn get_peer(&self, id: &str) -> ResultType<Option<Peer>> {
-        Ok(sqlx::query_as!(
-            Peer,
-            "select guid, id, uuid, pk, user, status, info from peer where id = ?",
-            id
+        Ok(
+            sqlx::query_as::<_, Peer>("select guid, uuid, pk, info from peer where id = ?")
+                .bind(id)
+                .fetch_optional(self.pool.get().await?.deref_mut())
+                .await?,
         )
-        .fetch_optional(self.pool.get().await?.deref_mut())
-        .await?)
     }
 
     pub async fn insert_peer(
@@ -125,21 +115,22 @@ impl Database {
         info: &str,
     ) -> ResultType<Vec<u8>> {
         let guid = uuid::Uuid::new_v4().as_bytes().to_vec();
-        sqlx::query!(
-            "insert into peer(guid, id, uuid, pk, info) values(?, ?, ?, ?, ?)",
-            guid,
-            id,
-            uuid,
-            pk,
-            info
-        )
-        .execute(self.pool.get().await?.deref_mut())
-        .await?;
+        sqlx::query("insert into peer(guid, id, uuid, pk, info) values(?, ?, ?, ?, ?)")
+            .bind(&guid)
+            .bind(id)
+            .bind(uuid)
+            .bind(pk)
+            .bind(info)
+            .execute(self.pool.get().await?.deref_mut())
+            .await?;
         Ok(guid)
     }
 
-    pub async fn update_pk(&self, guid: &Vec<u8>, pk: &[u8], info: &str) -> ResultType<()> {
-        let result = sqlx::query!("update peer set pk=?, info=? where guid=?", pk, info, guid)
+    pub async fn update_pk(&self, guid: &[u8], pk: &[u8], info: &str) -> ResultType<()> {
+        let result = sqlx::query("update peer set pk=?, info=? where guid=?")
+            .bind(pk)
+            .bind(info)
+            .bind(guid)
             .execute(self.pool.get().await?.deref_mut())
             .await?;
         if result.rows_affected() != 1 {
@@ -149,14 +140,12 @@ impl Database {
     }
 
     pub async fn change_id(&self, guid: &[u8], old_id: &str, new_id: &str) -> ResultType<bool> {
-        let result = sqlx::query!(
-            "update peer set id=? where guid=? and id=?",
-            new_id,
-            guid,
-            old_id
-        )
-        .execute(self.pool.get().await?.deref_mut())
-        .await?;
+        let result = sqlx::query("update peer set id=? where guid=? and id=?")
+            .bind(new_id)
+            .bind(guid)
+            .bind(old_id)
+            .execute(self.pool.get().await?.deref_mut())
+            .await?;
         Ok(result.rows_affected() == 1)
     }
 
@@ -169,7 +158,7 @@ impl Database {
         let pattern = registry_keyword_pattern(keyword);
         let offset = i64::from(page - 1) * i64::from(page_size);
         let limit = i64::from(page_size);
-        let rows = sqlx::query(
+        Ok(sqlx::query_as::<_, RegistryPeer>(
             "select guid, id, uuid, pk, created_at, status, note, info
              from peer
              where id like ? escape '\\'
@@ -180,8 +169,7 @@ impl Database {
         .bind(limit)
         .bind(offset)
         .fetch_all(self.pool.get().await?.deref_mut())
-        .await?;
-        rows.into_iter().map(registry_peer_from_row).collect()
+        .await?)
     }
 
     pub(crate) async fn count_registry_peers(&self, keyword: &str) -> ResultType<u64> {
@@ -194,13 +182,12 @@ impl Database {
     }
 
     pub(crate) async fn get_registry_peer(&self, id: &str) -> ResultType<Option<RegistryPeer>> {
-        let row = sqlx::query(
+        Ok(sqlx::query_as::<_, RegistryPeer>(
             "select guid, id, uuid, pk, created_at, status, note, info from peer where id = ?",
         )
         .bind(id)
         .fetch_optional(self.pool.get().await?.deref_mut())
-        .await?;
-        row.map(registry_peer_from_row).transpose()
+        .await?)
     }
 
     pub(crate) async fn delete_registry_peer(
@@ -230,51 +217,46 @@ fn registry_keyword_pattern(keyword: &str) -> String {
     format!("%{escaped}%")
 }
 
-fn registry_peer_from_row(row: sqlx::sqlite::SqliteRow) -> ResultType<RegistryPeer> {
-    Ok(RegistryPeer {
-        guid: row.try_get("guid")?,
-        id: row.try_get("id")?,
-        uuid: row.try_get("uuid")?,
-        pk: row.try_get("pk")?,
-        created_at: row.try_get("created_at")?,
-        status: row.try_get("status")?,
-        note: row.try_get("note")?,
-        info: row.try_get("info")?,
-    })
-}
-
 #[cfg(test)]
 mod tests {
+    use super::*;
     use hbb_common::tokio;
-    #[test]
-    fn test_insert() {
-        insert();
-    }
 
-    #[tokio::main(flavor = "multi_thread")]
-    async fn insert() {
-        let db = super::Database::new("test.sqlite3").await.unwrap();
-        let mut jobs = vec![];
-        for i in 0..10000 {
-            let cloned = db.clone();
-            let id = i.to_string();
-            let a = tokio::spawn(async move {
-                let empty_vec = Vec::new();
-                cloned
-                    .insert_peer(&id, &empty_vec, &empty_vec, "")
+    #[tokio::test]
+    async fn concurrent_insert_and_read() {
+        let path = std::env::temp_dir().join(format!("hbbs-{}.sqlite3", uuid::Uuid::new_v4()));
+        let db = Database::new(path.to_str().unwrap()).await.unwrap();
+        let mut jobs = Vec::new();
+        for i in 0..100 {
+            let db = db.clone();
+            jobs.push(tokio::spawn(async move {
+                let id = i.to_string();
+                let guid = db
+                    .insert_peer(&id, id.as_bytes(), b"pk", "{}")
                     .await
                     .unwrap();
-            });
-            jobs.push(a);
+                let peer = db.get_peer(&id).await.unwrap().unwrap();
+                assert_eq!(peer.guid, guid);
+                assert_eq!(peer.uuid, id.as_bytes());
+            }));
         }
-        for i in 0..10000 {
-            let cloned = db.clone();
-            let id = i.to_string();
-            let a = tokio::spawn(async move {
-                cloned.get_peer(&id).await.unwrap();
-            });
-            jobs.push(a);
+        for job in jobs {
+            job.await.unwrap();
         }
-        hbb_common::futures::future::join_all(jobs).await;
+        assert_eq!(db.count_registry_peers("").await.unwrap(), 100);
+        drop(db);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[tokio::test]
+    async fn failed_lookup_does_not_create_a_peer() {
+        let db = Database::new("sqlite::memory:").await.unwrap();
+        sqlx::query("drop table peer")
+            .execute(db.pool.get().await.unwrap().deref_mut())
+            .await
+            .unwrap();
+        let pm = crate::peer::PeerMap::with_database(db);
+        assert!(pm.get_or("missing").await.is_err());
+        assert!(!pm.is_in_memory("missing").await);
     }
 }
