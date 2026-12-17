@@ -14,7 +14,7 @@
 
 本服务提供设备注册、连接会合和中继转发，支持 IPv6、加密 TCP、WebSocket 和 WebRTC 信令。配合 API 可进行登录校验、设备身份同步、准入审批和集中权限管理。
 
-[更新日志](CHANGELOG.md)
+[更新日志](CHANGELOG.md) · [管理后台截图](#管理后台截图)
 
 ## 镜像与部署
 
@@ -68,12 +68,58 @@
 
 - Releases：[rustdesk-server/releases](https://github.com/kangaroo1122/rustdesk-server/releases)
 
+## 管理后台截图
 
-# API功能截图
+截图使用示例数据，点击图片可查看大图。
 
-![Api.png](./readme/api.png)
+| 设备管理 | HBBS 注册表 |
+| :---: | :---: |
+| [![设备管理](./readme/api.png)](./readme/api.png) | [![HBBS 注册表](./readme/hbbs-registry.png)](./readme/hbbs-registry.png) |
 
-![commnd.png](./readme/command_simple.png)
+<details>
+<summary>地址簿与分享</summary>
+
+| 我的地址簿 | 通过 Web Client 分享设备 |
+| :---: | :---: |
+| [![我的地址簿](./readme/address-book.png)](./readme/address-book.png) | [![通过 Web Client 分享设备](./readme/web-share.png)](./readme/web-share.png) |
+
+</details>
+
+<details>
+<summary>设备准入与权限</summary>
+
+| 部署审批 | 集中权限 |
+| :---: | :---: |
+| [![部署审批](./readme/deployment-approval.png)](./readme/deployment-approval.png) | [![集中权限](./readme/permissions.png)](./readme/permissions.png) |
+
+</details>
+
+<details>
+<summary>连接与审计</summary>
+
+| 连接日志 | 录像管理 |
+| :---: | :---: |
+| [![连接日志](./readme/connection-log.png)](./readme/connection-log.png) | [![录像管理](./readme/recordings.png)](./readme/recordings.png) |
+
+</details>
+
+<details>
+<summary>登录与安全</summary>
+
+| 登录方式 | 个人中心与双重认证 |
+| :---: | :---: |
+| [![登录方式](./readme/login.png)](./readme/login.png) | [![个人中心与双重认证](./readme/security.png)](./readme/security.png) |
+
+</details>
+
+<details>
+<summary>系统管理</summary>
+
+| 用户管理 | 服务端命令 |
+| :---: | :---: |
+| [![用户管理](./readme/users.png)](./readme/users.png) | [![服务端命令](./readme/command_simple.png)](./readme/command_simple.png) |
+
+</details>
 
 更多说明请查看 [RustDesk API](https://github.com/kangaroo1122/rustdesk-api)。
 

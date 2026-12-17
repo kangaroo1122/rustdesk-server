@@ -15,7 +15,7 @@ Related repositories:
 - Web Client: [rustdesk-web](https://github.com/kangaroo1122/rustdesk-web), production branch `master`
 - Official upstream: [rustdesk/rustdesk-server](https://github.com/rustdesk/rustdesk-server)
 
-[Changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md) · [Web Admin screenshots](#web-admin-screenshots)
 
 ## Images and deployment
 
@@ -69,12 +69,58 @@ Source builds use `image_tag` as entered. To follow the `<server-version>-api-<a
 
 - Releases: [rustdesk-server/releases](https://github.com/kangaroo1122/rustdesk-server/releases)
 
+## Web Admin screenshots
 
-# API Screenshot
+The screenshots show sample data. Click an image to enlarge it.
 
-![Api.png](./readme/api.png)
+| Device management | HBBS registry |
+| :---: | :---: |
+| [![Device management](./readme/api.png)](./readme/api.png) | [![HBBS registry](./readme/hbbs-registry.png)](./readme/hbbs-registry.png) |
 
-![commnd.png](./readme/command_simple.png)
+<details>
+<summary>Address book and sharing</summary>
+
+| My address book | Share a device via Web Client |
+| :---: | :---: |
+| [![My address book](./readme/address-book.png)](./readme/address-book.png) | [![Share a device via Web Client](./readme/web-share.png)](./readme/web-share.png) |
+
+</details>
+
+<details>
+<summary>Device admission and permissions</summary>
+
+| Deployment approval | Centralized permissions |
+| :---: | :---: |
+| [![Deployment approval](./readme/deployment-approval.png)](./readme/deployment-approval.png) | [![Centralized permissions](./readme/permissions.png)](./readme/permissions.png) |
+
+</details>
+
+<details>
+<summary>Connections and auditing</summary>
+
+| Connection log | Session recordings |
+| :---: | :---: |
+| [![Connection log](./readme/connection-log.png)](./readme/connection-log.png) | [![Session recordings](./readme/recordings.png)](./readme/recordings.png) |
+
+</details>
+
+<details>
+<summary>Sign-in and security</summary>
+
+| Sign-in options | Profile and two-factor authentication |
+| :---: | :---: |
+| [![Sign-in options](./readme/login.png)](./readme/login.png) | [![Profile and two-factor authentication](./readme/security.png)](./readme/security.png) |
+
+</details>
+
+<details>
+<summary>System administration</summary>
+
+| User management | Server commands |
+| :---: | :---: |
+| [![User management](./readme/users.png)](./readme/users.png) | [![Server commands](./readme/command_simple.png)](./readme/command_simple.png) |
+
+</details>
 
 See [RustDesk API](https://github.com/kangaroo1122/rustdesk-api) for API and Web Admin details.
 

@@ -11,7 +11,7 @@ Bijbehorende repositories (productiebranch `master`)
 - Web Admin: [rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
 - Web Client: [rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
 
-[Wijzigingslogboek](CHANGELOG.md)
+[Wijzigingslogboek](CHANGELOG.md) · [Schermafbeeldingen van het beheerpaneel](#schermafbeeldingen-van-het-beheerpaneel)
 
 ## Images en implementatie
 
@@ -62,12 +62,58 @@ Bij bouwen uit broncode wordt `image_tag` ongewijzigd gebruikt. Vul voor `<serve
 
 - Common Image [ghcr.io/kangaroo1122/rustdesk-server](https://github.com/kangaroo1122/rustdesk-server/pkgs/container/rustdesk-server)
 
+## Schermafbeeldingen van het beheerpaneel
 
-# API Screenshot
+De afbeeldingen tonen voorbeeldgegevens. Klik op een afbeelding om deze te vergroten.
 
-![Api.png](./readme/api.png)
+| Apparaatbeheer | HBBS-register |
+| :---: | :---: |
+| [![Apparaatbeheer](./readme/api.png)](./readme/api.png) | [![HBBS-register](./readme/hbbs-registry.png)](./readme/hbbs-registry.png) |
 
-![commnd.png](./readme/command_simple.png)
+<details>
+<summary>Adresboek en delen</summary>
+
+| Mijn adresboek | Een apparaat delen via de webclient |
+| :---: | :---: |
+| [![Mijn adresboek](./readme/address-book.png)](./readme/address-book.png) | [![Een apparaat delen via de webclient](./readme/web-share.png)](./readme/web-share.png) |
+
+</details>
+
+<details>
+<summary>Toegang en machtigingen</summary>
+
+| Apparaten goedkeuren | Centrale machtigingen |
+| :---: | :---: |
+| [![Apparaten goedkeuren](./readme/deployment-approval.png)](./readme/deployment-approval.png) | [![Centrale machtigingen](./readme/permissions.png)](./readme/permissions.png) |
+
+</details>
+
+<details>
+<summary>Verbindingen en controle</summary>
+
+| Verbindingslogboek | Sessieopnamen |
+| :---: | :---: |
+| [![Verbindingslogboek](./readme/connection-log.png)](./readme/connection-log.png) | [![Sessieopnamen](./readme/recordings.png)](./readme/recordings.png) |
+
+</details>
+
+<details>
+<summary>Aanmelden en beveiliging</summary>
+
+| Aanmeldopties | Profiel en tweestapsverificatie |
+| :---: | :---: |
+| [![Aanmeldopties](./readme/login.png)](./readme/login.png) | [![Profiel en tweestapsverificatie](./readme/security.png)](./readme/security.png) |
+
+</details>
+
+<details>
+<summary>Systeembeheer</summary>
+
+| Gebruikersbeheer | Serveropdrachten |
+| :---: | :---: |
+| [![Gebruikersbeheer](./readme/users.png)](./readme/users.png) | [![Serveropdrachten](./readme/command_simple.png)](./readme/command_simple.png) |
+
+</details>
 
 More See [RustDesk Api](https://github.com/kangaroo1122/rustdesk-api)
 

@@ -11,7 +11,7 @@ Zugehörige Repositorys (Produktionsbranch `master`)
 - Web Admin: [rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
 - Web Client: [rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
 
-[Änderungsprotokoll](CHANGELOG.md)
+[Änderungsprotokoll](CHANGELOG.md) · [Weboberfläche zur Verwaltung](#weboberfläche-zur-verwaltung)
 
 ## Images und Bereitstellung
 
@@ -62,12 +62,58 @@ Beim Quellcode-Build wird `image_tag` unverändert übernommen. Für das Schema 
 
 - Common Image [ghcr.io/kangaroo1122/rustdesk-server](https://github.com/kangaroo1122/rustdesk-server/pkgs/container/rustdesk-server)
 
+## Weboberfläche zur Verwaltung
 
-# API Screenshot
+Die Screenshots zeigen Beispieldaten. Ein Klick auf das Bild öffnet die Großansicht.
 
-![Api.png](./readme/api.png)
+| Geräteverwaltung | HBBS-Register |
+| :---: | :---: |
+| [![Geräteverwaltung](./readme/api.png)](./readme/api.png) | [![HBBS-Register](./readme/hbbs-registry.png)](./readme/hbbs-registry.png) |
 
-![commnd.png](./readme/command_simple.png)
+<details>
+<summary>Adressbuch und Freigaben</summary>
+
+| Mein Adressbuch | Gerätefreigabe über den Webclient |
+| :---: | :---: |
+| [![Mein Adressbuch](./readme/address-book.png)](./readme/address-book.png) | [![Gerätefreigabe über den Webclient](./readme/web-share.png)](./readme/web-share.png) |
+
+</details>
+
+<details>
+<summary>Gerätezulassung und Berechtigungen</summary>
+
+| Zulassung von Geräten | Zentrale Berechtigungen |
+| :---: | :---: |
+| [![Zulassung von Geräten](./readme/deployment-approval.png)](./readme/deployment-approval.png) | [![Zentrale Berechtigungen](./readme/permissions.png)](./readme/permissions.png) |
+
+</details>
+
+<details>
+<summary>Verbindungen und Protokolle</summary>
+
+| Verbindungsprotokoll | Sitzungsaufzeichnungen |
+| :---: | :---: |
+| [![Verbindungsprotokoll](./readme/connection-log.png)](./readme/connection-log.png) | [![Sitzungsaufzeichnungen](./readme/recordings.png)](./readme/recordings.png) |
+
+</details>
+
+<details>
+<summary>Anmeldung und Sicherheit</summary>
+
+| Anmeldeoptionen | Profil und Zwei-Faktor-Authentifizierung |
+| :---: | :---: |
+| [![Anmeldeoptionen](./readme/login.png)](./readme/login.png) | [![Profil und Zwei-Faktor-Authentifizierung](./readme/security.png)](./readme/security.png) |
+
+</details>
+
+<details>
+<summary>Systemverwaltung</summary>
+
+| Benutzerverwaltung | Serverbefehle |
+| :---: | :---: |
+| [![Benutzerverwaltung](./readme/users.png)](./readme/users.png) | [![Serverbefehle](./readme/command_simple.png)](./readme/command_simple.png) |
+
+</details>
 
 More See [RustDesk Api](https://github.com/kangaroo1122/rustdesk-api)
 

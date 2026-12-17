@@ -10,7 +10,7 @@
 - Web Admin: [rustdesk-api-web](https://github.com/kangaroo1122/rustdesk-api-web)
 - Web Client: [rustdesk-web](https://github.com/kangaroo1122/rustdesk-web)
 
-[更新日誌](CHANGELOG.md)
+[更新日誌](CHANGELOG.md) · [管理後台截圖](#管理後台截圖)
 
 ## 映像與部署
 
@@ -61,11 +61,58 @@
 
 - 普通镜像 [ghcr.io/kangaroo1122/rustdesk-server](https://github.com/kangaroo1122/rustdesk-server/pkgs/container/rustdesk-server)
 
-# API功能截图
+## 管理後台截圖
 
-![Api.png](./readme/api.png)
+截圖使用範例資料，點選圖片可查看大圖。
 
-![commnd.png](./readme/command_simple.png)
+| 裝置管理 | HBBS 註冊表 |
+| :---: | :---: |
+| [![裝置管理](./readme/api.png)](./readme/api.png) | [![HBBS 註冊表](./readme/hbbs-registry.png)](./readme/hbbs-registry.png) |
+
+<details>
+<summary>通訊錄與分享</summary>
+
+| 我的通訊錄 | 透過 Web Client 分享裝置 |
+| :---: | :---: |
+| [![我的通訊錄](./readme/address-book.png)](./readme/address-book.png) | [![透過 Web Client 分享裝置](./readme/web-share.png)](./readme/web-share.png) |
+
+</details>
+
+<details>
+<summary>裝置准入與權限</summary>
+
+| 部署審核 | 集中權限 |
+| :---: | :---: |
+| [![部署審核](./readme/deployment-approval.png)](./readme/deployment-approval.png) | [![集中權限](./readme/permissions.png)](./readme/permissions.png) |
+
+</details>
+
+<details>
+<summary>連線與稽核</summary>
+
+| 連線記錄 | 錄影管理 |
+| :---: | :---: |
+| [![連線記錄](./readme/connection-log.png)](./readme/connection-log.png) | [![錄影管理](./readme/recordings.png)](./readme/recordings.png) |
+
+</details>
+
+<details>
+<summary>登入與安全</summary>
+
+| 登入方式 | 個人中心與雙重驗證 |
+| :---: | :---: |
+| [![登入方式](./readme/login.png)](./readme/login.png) | [![個人中心與雙重驗證](./readme/security.png)](./readme/security.png) |
+
+</details>
+
+<details>
+<summary>系統管理</summary>
+
+| 使用者管理 | 伺服器指令 |
+| :---: | :---: |
+| [![使用者管理](./readme/users.png)](./readme/users.png) | [![伺服器指令](./readme/command_simple.png)](./readme/command_simple.png) |
+
+</details>
 
 更多查看 [RustDesk Api](https://github.com/kangaroo1122/rustdesk-api)
 
